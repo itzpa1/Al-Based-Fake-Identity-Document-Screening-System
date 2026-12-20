@@ -1,0 +1,10 @@
+ultralytics>=8.0.0
+paddleocr>=2.6.0
+paddlepaddle>=2.6.0
+opencv-python>=4.5.0
+numpy>=1.24.0
+pandas>=2.0.0
+matplotlib>=3.4.0
+fastapi>=0.110.0
+uvicorn>=0.27.0
+python-multipart>=0.0.9

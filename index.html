@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Based Fake Identity and Document Screening System (Phase 1)</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --secondary: #475569;
+        }
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 860px;
+            margin: 32px auto;
+            padding: 0 16px;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        h1 { font-size: 22px; margin-bottom: 4px; }
+        .sub { color: var(--muted); margin-top: 0; margin-bottom: 20px; font-size: 14px; }
+        .box {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 16px;
+            background: var(--card);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
+        input[type="text"], select {
+            width: 100%;
+            padding: 9px 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 14px;
+            background: #fff;
+        }
+        .row { display: flex; gap: 8px; align-items: center; }
+        .row input[type="text"], .row select { flex: 1; }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+        button {
+            padding: 9px 16px;
+            border: none;
+            border-radius: 6px;
+            background: var(--primary);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button.secondary { background: var(--secondary); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .inline-check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: normal;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .status { font-size: 13px; margin-top: 8px; }
+        .ok { color: #15803d; }
+        .err { color: #b91c1c; }
+        #preview {
+            max-width: 100%;
+            max-height: 240px;
+            margin-top: 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            display: none;
+        }
+        .badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .badge {
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .badge.clear { background: #dcfce7; color: #166534; }
+        .badge.review { background: #fef3c7; color: #92400e; }
+        .badge.flagged { background: #fee2e2; color: #991b1b; }
+        .badge.gray { background: #f1f5f9; color: #334155; }
+        #annotatedCanvas {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            display: block;
+            margin-bottom: 14px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+            background: #fff;
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 8px 10px;
+            text-align: left;
+            font-size: 13px;
+        }
+        th { background: #f8fafc; }
+        .coords { font-family: monospace; color: #475569; font-size: 12px; }
+        details { margin-top: 14px; }
+        summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--secondary); }
+        pre {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 12.5px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <h1>AI-Based Fake Identity and Document Screening System</h1>
+    <p class="sub">Phase 1: Document Classification, Quality Assessment, Field Detection, and Adaptive OCR</p>
+
+    <div class="box">
+        <label for="backendUrl">Backend API URL (Colab FastAPI Tunnel)</label>
+        <div class="row">
+            <input type="text" id="backendUrl" placeholder="https://xxxx.run.pinggy-free.link">
+            <button type="button" class="secondary" id="checkBtn">Check</button>
+        </div>
+        <div id="connStatus" class="status"></div>
+    </div>
+
+    <div class="box">
+        <div class="grid2">
+            <div>
+                <label for="sampleSelect">1a. Select Sample Image</label>
+                <div class="row">
+                    <select id="sampleSelect">
+                        <option value="">Select Check or Load to fetch samples</option>
+                    </select>
+                    <button type="button" class="secondary" id="loadSamplesBtn">Load</button>
+                </div>
+            </div>
+            <div>
+                <label for="imageInput">1b. Or Upload Document Image</label>
+                <input type="file" id="imageInput" accept="image/*">
+            </div>
+        </div>
+
+        <img id="preview" alt="Selected document preview">
+
+        <div class="grid2" style="margin-top: 14px;">
+            <div>
+                <label for="modelSelect">2. Detection Model</label>
+                <select id="modelSelect">
+                    <option value="">Auto-detect (Id_Classifier)</option>
+                    <option value="Pan_Card">Pan_Card</option>
+                    <option value="Aadhaar">Aadhaar</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Voter_Id">Voter_Id</option>
+                    <option value="Driving_License">Driving_License</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: flex-end;">
+                <label class="inline-check" style="margin-top: 0; margin-bottom: 8px;">
+                    <input type="checkbox" id="autoCrop" checked>
+                    Auto-crop and deskew document from scan
+                </label>
+            </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+            <button type="button" id="submitBtn">Screen Document</button>
+        </div>
+        <div id="runStatus" class="status"></div>
+    </div>
+
+    <div class="box" id="resultBox" style="display: none;">
+        <label>Screening Output and Detected Regions</label>
+        <div class="badge-row" id="badges"></div>
+        <canvas id="annotatedCanvas"></canvas>
+
+        <label>Extracted Fields</label>
+        <div id="tableWrap"></div>
+
+        <details>
+            <summary>Raw JSON Output</summary>
+            <pre id="rawJson"></pre>
+        </details>
+    </div>
+
+    <script>
+        const backendUrlInput = document.getElementById("backendUrl");
+        const checkBtn = document.getElementById("checkBtn");
+        const connStatus = document.getElementById("connStatus");
+        const sampleSelect = document.getElementById("sampleSelect");
+        const loadSamplesBtn = document.getElementById("loadSamplesBtn");
+        const imageInput = document.getElementById("imageInput");
+        const preview = document.getElementById("preview");
+        const modelSelect = document.getElementById("modelSelect");
+        const autoCrop = document.getElementById("autoCrop");
+        const submitBtn = document.getElementById("submitBtn");
+        const runStatus = document.getElementById("runStatus");
+        const resultBox = document.getElementById("resultBox");
+        const badges = document.getElementById("badges");
+        const canvas = document.getElementById("annotatedCanvas");
+        const tableWrap = document.getElementById("tableWrap");
+        const rawJson = document.getElementById("rawJson");
+
+        const BOX_COLORS = ["#16a34a", "#2563eb", "#dc2626", "#d97706", "#7c3aed", "#0891b2", "#db2777"];
+
+        const isSameOriginHosted = (
+            window.location.protocol.startsWith("http") &&
+            window.location.port !== "5500"
+        );
+
+        if (isSameOriginHosted) {
+            backendUrlInput.value = window.location.origin;
+        } else {
+            const savedUrl = localStorage.getItem("id_validator_backend_url");
+            if (savedUrl) backendUrlInput.value = savedUrl;
+        }
+
+        function getBaseUrl() {
+            const raw = backendUrlInput.value.trim().replace(/[<>]/g, "").trim();
+            const match = raw.match(/https?:\/\/[^\s]+/i);
+            return (match ? match[0] : raw).replace(/\/+$/, "");
+        }
+
+        function apiFetch(url, options = {}) {
+            const base = getBaseUrl();
+            const sameOrigin = isSameOriginHosted && base === window.location.origin;
+            const headers = new Headers(options.headers || {});
+            if (!sameOrigin) {
+                headers.set("X-Pinggy-No-Screen", "true");
+                headers.set("ngrok-skip-browser-warning", "true");
+            }
+            return fetch(url, { ...options, headers });
+        }
+
+        imageInput.addEventListener("change", () => {
+            const file = imageInput.files[0];
+            if (!file) {
+                if (!sampleSelect.value) preview.style.display = "none";
+                return;
+            }
+            sampleSelect.value = "";
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = "block";
+        });
+
+        sampleSelect.addEventListener("change", async () => {
+            const base = getBaseUrl();
+            const sample = sampleSelect.value;
+            if (!sample) {
+                if (!imageInput.files[0]) preview.style.display = "none";
+                return;
+            }
+            imageInput.value = "";
+            if (!base) return;
+            try {
+                const res = await apiFetch(`${base}/samples/${encodeURIComponent(sample)}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const blob = await res.blob();
+                preview.src = URL.createObjectURL(blob);
+                preview.style.display = "block";
+            } catch (err) {
+                connStatus.textContent = `Preview failed: ${err.message}`;
+                connStatus.className = "status err";
+            }
+        });
+
+        async function loadSamplesList() {
+            const base = getBaseUrl();
+            if (!base) {
+                connStatus.textContent = "Enter the backend URL first.";
+                connStatus.className = "status err";
+                return;
+            }
+            try {
+                const res = await apiFetch(`${base}/samples`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const list = data.samples || [];
+                sampleSelect.innerHTML = `<option value="">Select sample (${list.length} available)</option>` +
+                    list.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
+            } catch (err) {
+                connStatus.textContent = `Could not load samples: ${err.message}`;
+                connStatus.className = "status err";
+            }
+        }
+
+        async function checkConnection() {
+            const base = getBaseUrl();
+            if (!base) {
+                connStatus.textContent = "Enter the FastAPI URL printed by the Colab backend cell.";
+                connStatus.className = "status err";
+                return;
+            }
+            if (!isSameOriginHosted) {
+                localStorage.setItem("id_validator_backend_url", base);
+            }
+            connStatus.textContent = "Checking connection...";
+            connStatus.className = "status";
+            try {
+                const res = await apiFetch(`${base}/health`);
+                const txt = await res.text();
+                let data;
+                try {
+                    data = JSON.parse(txt);
+                } catch {
+                    throw new Error("Tunnel returned HTML instead of JSON. Open the tunnel URL directly in a browser tab.");
+                }
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                connStatus.textContent = `Connected: ${data.status || "ok"}`;
+                connStatus.className = "status ok";
+                await loadSamplesList();
+            } catch (err) {
+                connStatus.textContent = `Connection failed (${err.message}). Open the printed tunnel URL directly in your browser tab.`;
+                connStatus.className = "status err";
+            }
+        }
+
+        loadSamplesBtn.addEventListener("click", loadSamplesList);
+        checkBtn.addEventListener("click", checkConnection);
+
+        function drawBoundingBoxes(imgBase64, detections) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0);
+
+                    const lineW = Math.max(2, Math.round(Math.min(img.width, img.height) / 220));
+                    const fontSize = Math.max(13, Math.round(Math.min(img.width, img.height) / 28));
+                    ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+
+                    detections.forEach((det, idx) => {
+                        const [x1, y1, x2, y2] = det.bbox;
+                        const color = BOX_COLORS[idx % BOX_COLORS.length];
+
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = lineW;
+                        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+                        const tag = `${det.label} (${Math.round(det.conf * 100)}%)`;
+                        const textW = ctx.measureText(tag).width;
+                        const tagH = fontSize + 8;
+                        const tagY = y1 - tagH >= 0 ? y1 - tagH : y1;
+
+                        ctx.fillStyle = color;
+                        ctx.fillRect(x1, tagY, textW + 10, tagH);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(tag, x1 + 5, tagY + fontSize);
+                    });
+                    resolve();
+                };
+                img.src = `data:image/jpeg;base64,${imgBase64}`;
+            });
+        }
+
+        submitBtn.addEventListener("click", async () => {
+            const base = getBaseUrl();
+            const file = imageInput.files[0];
+            const sample = sampleSelect.value;
+            if (!base) {
+                runStatus.textContent = "Enter the backend URL first.";
+                runStatus.className = "status err";
+                return;
+            }
+            if (!file && !sample) {
+                runStatus.textContent = "Select a sample image or upload a document image.";
+                runStatus.className = "status err";
+                return;
+            }
+
+            if (!isSameOriginHosted) {
+                localStorage.setItem("id_validator_backend_url", base);
+            }
+            submitBtn.disabled = true;
+            const startedAt = Date.now();
+            runStatus.textContent = "Screening document on Colab backend (0s)...";
+            runStatus.className = "status";
+            const elapsedTimer = setInterval(() => {
+                const secs = Math.floor((Date.now() - startedAt) / 1000);
+                runStatus.textContent = `Screening document on Colab backend (${secs}s)...`;
+            }, 1000);
+            resultBox.style.display = "none";
+
+            try {
+                const form = new FormData();
+                if (file) {
+                    form.append("file", file);
+                } else {
+                    form.append("sample_name", sample);
+                }
+                if (modelSelect.value) form.append("model_name", modelSelect.value);
+                form.append("auto_crop", autoCrop.checked ? "true" : "false");
+
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort("Request timed out after 5 minutes."), 300000);
+                const res = await apiFetch(`${base}/validate`, {
+                    method: "POST",
+                    body: form,
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+                const text = await res.text();
+                let data;
+                try {
+                    data = JSON.parse(text);
+                } catch {
+                    throw new Error(`Server returned non-JSON (HTTP ${res.status}): ${text.slice(0, 160)}`);
+                }
+                if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+                const confPct = data.doc_confidence != null ? `${(data.doc_confidence * 100).toFixed(1)}%` : "N/A";
+                const risk = data.risk_assessment || {};
+                const q = data.quality_check || {};
+                const verdictCls = (risk.verdict || "").toLowerCase();
+                const qualityLabel = q.is_blurry ? `Blurry (blur=${q.blur_score})` : `Sharp (blur=${q.blur_score ?? "N/A"})`;
+
+                badges.innerHTML = `
+                    <span class="badge">ID Type: ${escapeHtml(data.doc_type || "unknown")} (${confPct})</span>
+                    ${risk.verdict ? `<span class="badge ${verdictCls}">${escapeHtml(risk.verdict)} (Risk ${risk.risk_score}/100, ${risk.processing_time_sec}s)</span>` : ""}
+                    <span class="badge gray">${escapeHtml(qualityLabel)}</span>
+                    <span class="badge gray">Model: ${escapeHtml(data.model_used || "none")}</span>
+                    <span class="badge gray">Auto-cropped: ${data.auto_cropped ? "Yes" : "No"}</span>
+                `;
+
+                const detections = data.detections || [];
+                if (data.image_base64) {
+                    await drawBoundingBoxes(data.image_base64, detections);
+                }
+
+                if (detections.length === 0) {
+                    tableWrap.innerHTML = "<p style='color:#64748b;font-size:14px;'>No fields detected.</p>";
+                } else {
+                    const rows = detections.map((d) => `
+                        <tr>
+                            <th>${escapeHtml(d.label)}</th>
+                            <td>${escapeHtml(String(d.text))}</td>
+                            <td>${(d.conf * 100).toFixed(1)}%</td>
+                            <td>${d.ocr_conf != null ? (d.ocr_conf * 100).toFixed(1) + "%" : "-"}</td>
+                            <td>${escapeHtml(d.ocr_mode || "-")}</td>
+                            <td class="coords">[${d.bbox.join(", ")}]</td>
+                        </tr>
+                    `).join("");
+                    tableWrap.innerHTML = `
+                        <table>
+                            <thead>
+                                <tr><th>Field</th><th>Extracted Text</th><th>Det Conf</th><th>OCR Conf</th><th>Mode</th><th>Box [x1, y1, x2, y2]</th></tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    `;
+                }
+
+                const { image_base64, ...cleanJson } = data;
+                rawJson.textContent = JSON.stringify(cleanJson, null, 2);
+
+                resultBox.style.display = "block";
+                runStatus.textContent = "Screening complete.";
+                runStatus.className = "status ok";
+            } catch (err) {
+                const msg = err?.name === "AbortError" ? "Request timed out after 5 minutes." : (err?.message || String(err));
+                runStatus.textContent = `Error: ${msg}`;
+                runStatus.className = "status err";
+            } finally {
+                clearInterval(elapsedTimer);
+                submitBtn.disabled = false;
+            }
+        });
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, c => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[c]));
+        }
+
+        if (isSameOriginHosted) {
+            checkConnection();
+        }
+    </script>
+</body>
+</html>

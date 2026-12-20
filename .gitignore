@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+tmp_api/
+tmp_runtime/
+tmp_screen/
+tunnel.log
+.DS_Store

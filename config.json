@@ -1,0 +1,31 @@
+{
+    "models": {
+        "Id_Classifier": {
+            "type": "classification",
+            "path": "models/Id_Classifier.pt",
+            "classes": [
+                "aadhar_back",
+                "aadhar_front",
+                "driving_license_back",
+                "driving_license_front",
+                "pan_card_front",
+                "passport",
+                "voter_id"
+            ]
+        },
+        "Pan_Card": {
+            "type": "detection",
+            "path": "models/Pan_Card.pt",
+            "classes": [
+                "PAN",
+                "Name",
+                "Father's Name",
+                "DOB",
+                "Pan Card"
+            ]
+        }
+    },
+    "doc_type_to_model": {
+        "pan_card_front": "Pan_Card"
+    }
+}
