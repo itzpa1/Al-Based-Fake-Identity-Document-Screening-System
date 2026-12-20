@@ -9,7 +9,7 @@ Manual verification of identity documents at checkpoints and onboarding counters
 1. **Document Classification:** Identify the input document category using a YOLO11 classification model (`Id_Classifier.pt`).
 2. **Capture Quality Screening:** Detect blurry captures (Laplacian variance), overexposure/glare, and low-resolution inputs before text extraction.
 3. **Document Isolation and Deskewing:** Crop the document card from full-page scan margins and correct slight angular tilt.
-4. **Field and Visual Region Detection:** Localize text fields (`PAN`, `Name`, `Father's Name`, `DOB`) using YOLO11 object detection (`Pan_Card.pt`), with optional support for a secondary `Face` and `Signature` model (`models/face_sig.pt`).
+4. **Field Detection:** Localize text fields (`PAN`, `Name`, `Father's Name`, `DOB`) using YOLO11 object detection (`Pan_Card.pt`).
 5. **Adaptive OCR:** Extract text using PaddleOCR and re-run targeted enhancement (upscaling, CLAHE, unsharp masking) when a crop is blurry or returns low OCR confidence.
 6. **Web Demonstration Interface:** Provide a FastAPI backend and browser UI (`index.html`) showing detected bounding boxes, confidence scores, and extracted JSON output.
 
@@ -23,7 +23,7 @@ Input Image
    |
    +--> Document Classification (YOLO11: Id_Classifier.pt)
    |
-   +--> Field Detection (YOLO11: Pan_Card.pt + optional face_sig.pt)
+   +--> Field Detection (YOLO11: Pan_Card.pt)
    |
    +--> Adaptive OCR (PaddleOCR -> enhanced pass if blurry/low-conf)
    |
@@ -41,7 +41,6 @@ AI-Based-Fake-Identity-Document-Screening-System/
 ├── models/
 │   ├── Id_Classifier.pt        # YOLO11 document classifier
 │   └── Pan_Card.pt             # YOLO11 PAN card field detector
-│   └── (face_sig.pt)           # Optional Face & Signature detector (add after training)
 └── samples/
     └── pan_front.jpg           # Sample PAN card image for evaluation
 ```

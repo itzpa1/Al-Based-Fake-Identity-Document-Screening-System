@@ -51,19 +51,7 @@ DEFAULT_CONFIG = {
     },
 }
 
-VISUAL_REGION_LABELS = {
-    "person",
-    "photo",
-    "portrait",
-    "face",
-    "signature",
-    "sign",
-    "qr",
-    "qr code",
-    "emblem",
-    "symbol",
-    "pan card",
-}
+VISUAL_REGION_LABELS = {"pan card"}
 
 def load_config() -> dict:
     cfg_path = BASE_DIR / "config.json"
@@ -316,29 +304,6 @@ def screen_document(image_path: str, model_name: Optional[str] = None, auto_crop
                     "ocr_mode": ocr_info["ocr_mode"],
                 }
             )
-
-    face_sig_path = MODELS_DIR / "face_sig.pt"
-    if face_sig_path.is_file():
-        if "face_sig" not in _YOLO_CACHE:
-            _YOLO_CACHE["face_sig"] = YOLO(str(face_sig_path))
-        for res in _YOLO_CACHE["face_sig"](target_path):
-            for box in res.boxes or []:
-                cls = int(box.cls[0].item())
-                label = res.names[cls]
-                if label.strip().lower() not in ("person", "photo", "portrait", "face", "signature", "sign"):
-                    continue
-                conf = float(box.conf[0].item())
-                x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
-                detections.append(
-                    {
-                        "label": label,
-                        "text": "[visual region]",
-                        "conf": round(conf, 4),
-                        "bbox": [max(0, x1), max(0, y1), min(w, x2), min(h, y2)],
-                        "ocr_conf": None,
-                        "ocr_mode": "face_sig",
-                    }
-                )
 
     risk = compute_risk_assessment(doc_conf, quality_check, detections)
     risk["processing_time_sec"] = round(time.perf_counter() - t0, 3)
